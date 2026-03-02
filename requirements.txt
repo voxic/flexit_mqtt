@@ -1,4 +1,5 @@
 flexit_bacnet==2.2.3
 asyncio-mqtt
 python-dotenv>=1.0.0
+paho-mqtt<2.0.0
 

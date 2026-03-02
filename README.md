@@ -37,7 +37,7 @@ MQTT connection:
 - `MQTT_BASE_TOPIC`: Base topic for all messages (default: `flexit`)
 - `MQTT_CLIENT_ID`: Explicit MQTT client id (optional)
 
-## Running the bridge
+## Running the bridge (bare metal)
 
 Copy `.env.example` to `.env`, fill in your values, then run:
 
@@ -55,6 +55,31 @@ export MQTT_PORT=1883
 
 python bridge.py
 ```
+
+## Running the bridge in Docker
+
+Build the image from the project root:
+
+```bash
+docker build -t flexit-mqtt-bridge .
+```
+
+Then run the container, passing configuration via environment variables or an `.env` file:
+
+```bash
+docker run --rm \
+  --name flexit-mqtt-bridge \
+  --env-file .env \
+  --network host \
+  flexit-mqtt-bridge
+```
+
+Notes:
+
+- `--network host` is often the simplest way to allow the container to reach both the Flexit device on your LAN and an MQTT broker running on the same host. On non-Linux platforms, or if you prefer explicit networking, omit `--network host` and instead:
+  - Point `FLEXIT_IP` at the device's LAN address (unchanged)
+  - Point `MQTT_HOST` at a reachable hostname/IP for your broker (for example, a Docker network alias or the host IP)
+
 
 The bridge will:
 

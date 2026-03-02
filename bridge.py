@@ -28,6 +28,27 @@ Assuming base topic "flexit" and device serial number "123456":
 - State (JSON snapshot of all known values):
   - flexit/123456/state
 
+- Single-value sub-topics (for home automation; payload is the value only):
+  - flexit/123456/temperature/room       — current room temperature (°C)
+  - flexit/123456/temperature/target    — target/setpoint temperature (°C)
+  - flexit/123456/temperature/supply     — supply air temperature (°C)
+  - flexit/123456/temperature/outside    — outside air temperature (°C)
+  - flexit/123456/climate/preset_mode    — "off" | "away" | "home" | "high" | "fireplace"
+  - flexit/123456/climate/hvac_mode     — "off" | "fan_only"
+  - flexit/123456/fan/supply_rpm         — supply fan speed (RPM)
+  - flexit/123456/fan/exhaust_rpm        — exhaust fan speed (RPM)
+  - flexit/123456/fan/supply_percent     — supply fan control signal (0–100)
+  - flexit/123456/fan/exhaust_percent    — exhaust fan control signal (0–100)
+  - flexit/123456/filter/operating_hours — air filter operating time (hours)
+  - flexit/123456/filter/polluted        — "true" | "false" (filter needs replacement)
+  - flexit/123456/heater/power           — electric heater power (0–1 fraction)
+  - flexit/123456/heater/active          — "true" | "false"
+  - flexit/123456/heat_recovery/efficiency — heat exchanger efficiency (%)
+  - flexit/123456/mode/cooker_hood       — "true" | "false"
+  - flexit/123456/mode/fireplace         — "true" | "false"
+  - flexit/123456/mode/fireplace_remaining_min — fireplace mode remaining (minutes)
+  - flexit/123456/mode/rapid_remaining_min     — rapid ventilation remaining (minutes)
+
 - Availability:
   - flexit/123456/availability  ("online" / "offline", retained)
 
@@ -387,6 +408,39 @@ PRESET_TO_VENTILATION_MODE_MAP: dict[str, int] = {
 }
 
 
+# Sub-topics for home automation: (topic_suffix, path into state payload as tuple of keys)
+# Payload is published as a single value (number, or "true"/"false" for booleans).
+HOME_AUTOMATION_SUBTOPICS: list[tuple[str, tuple[str, ...]]] = [
+    ("temperature/room", ("sensors", "room_temperature")),
+    ("temperature/target", ("climate", "target_temperature")),
+    ("temperature/supply", ("sensors", "supply_air_temperature")),
+    ("temperature/outside", ("sensors", "outside_air_temperature")),
+    ("climate/preset_mode", ("climate", "preset_mode")),
+    ("climate/hvac_mode", ("climate", "hvac_mode")),
+    ("fan/supply_rpm", ("sensors", "supply_air_fan_rpm")),
+    ("fan/exhaust_rpm", ("sensors", "exhaust_air_fan_rpm")),
+    ("fan/supply_percent", ("sensors", "supply_air_fan_control_signal")),
+    ("fan/exhaust_percent", ("sensors", "exhaust_air_fan_control_signal")),
+    ("filter/operating_hours", ("sensors", "air_filter_operating_time")),
+    ("filter/polluted", ("sensors", "air_filter_polluted")),
+    ("heater/power", ("sensors", "electric_heater_power")),
+    ("heater/active", ("switches", "electric_heater")),
+    ("heat_recovery/efficiency", ("sensors", "heat_exchanger_efficiency")),
+    ("mode/cooker_hood", ("switches", "cooker_hood_mode")),
+    ("mode/fireplace", ("switches", "fireplace_mode")),
+    ("mode/fireplace_remaining_min", ("sensors", "fireplace_ventilation_remaining_duration")),
+    ("mode/rapid_remaining_min", ("sensors", "rapid_ventilation_remaining_duration")),
+]
+
+
+def _get_nested(payload: dict[str, Any], path: tuple[str, ...]) -> Any:
+    """Get a value from payload by path, e.g. ('sensors', 'room_temperature')."""
+    obj: Any = payload
+    for key in path:
+        obj = obj[key]
+    return obj
+
+
 def build_topics(base_topic: str, serial_number: str) -> dict[str, str]:
     """Return MQTT topics for the given device."""
     prefix = f"{base_topic}/{serial_number}"
@@ -394,6 +448,7 @@ def build_topics(base_topic: str, serial_number: str) -> dict[str, str]:
         "state": f"{prefix}/state",
         "command": f"{prefix}/command",
         "availability": f"{prefix}/availability",
+        "prefix": prefix,
     }
 
 
@@ -575,6 +630,23 @@ class FlexitMqttBridge:
                     qos=1,
                     retain=True,
                 )
+                # Publish single-value sub-topics for home automation
+                prefix = self._topics["prefix"]
+                for suffix, path in HOME_AUTOMATION_SUBTOPICS:
+                    try:
+                        value = _get_nested(payload, path)
+                        if isinstance(value, bool):
+                            sub_payload = "true" if value else "false"
+                        else:
+                            sub_payload = str(value)
+                        await self._mqtt_client.publish(
+                            f"{prefix}/{suffix}",
+                            payload=sub_payload,
+                            qos=1,
+                            retain=True,
+                        )
+                    except (KeyError, TypeError):  # pragma: no cover - defensive
+                        pass
             except (asyncio.TimeoutError, ConnectionError, DecodingError) as exc:
                 LOGGER.warning("Error updating device: %s", exc)
             except Exception as exc:  # pragma: no cover - defensive

@@ -1,0 +1,22 @@
+{
+  "_comment": "Single-value MQTT sub-topics derived from dataExample.json (base topic: flexit/800150-001333). Each key is the topic suffix; value is the published payload.",
+  "temperature/room": "0.0",
+  "temperature/target": "19.0",
+  "temperature/supply": "17.9",
+  "temperature/outside": "2.0",
+  "climate/preset_mode": "home",
+  "climate/hvac_mode": "fan_only",
+  "fan/supply_rpm": "3376",
+  "fan/exhaust_rpm": "3640",
+  "fan/supply_percent": "70",
+  "fan/exhaust_percent": "75",
+  "filter/operating_hours": "64.0",
+  "filter/polluted": "false",
+  "heater/power": "0.09749447554349899",
+  "heater/active": "true",
+  "heat_recovery/efficiency": "81",
+  "mode/cooker_hood": "false",
+  "mode/fireplace": "false",
+  "mode/fireplace_remaining_min": "10",
+  "mode/rapid_remaining_min": "30"
+}
